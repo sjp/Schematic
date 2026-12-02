@@ -1,7 +1,7 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { type ColumnDef } from "@tanstack/react-table";
 import { ArrowLeft, CircleCheckBig, FileJson, ShieldCheck } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 import { DataTable } from "@/components/DataTable";
 import { LintLevelBadge } from "@/components/LintLevelBadge";
@@ -27,9 +27,12 @@ export function LintPage() {
   const search = routeApi.useSearch();
   const navigate = routeApi.useNavigate();
 
-  const setSearch = (next: Partial<LintSearch>) => {
-    void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true });
-  };
+  const setSearch = useCallback(
+    (next: Partial<LintSearch>) => {
+      void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true });
+    },
+    [navigate],
+  );
 
   // A `?rule=` naming no rule that fired (a stale link, or a report regenerated after the schema
   // was fixed) is ignored rather than filtering every message away to an empty table.
@@ -101,9 +104,7 @@ export function LintPage() {
       },
       { accessorKey: "message", header: "Message" },
     ],
-    // setSearch closes over `navigate`, which is stable for the life of the route.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [setSearch],
   );
 
   const ruleColumns = useMemo<ColumnDef<AppTableFeatures, LintRule>[]>(
@@ -139,8 +140,7 @@ export function LintPage() {
         cell: ({ row }) => <span className="tabular-nums">{row.original.messageCount}</span>,
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [setSearch],
   );
 
   if (isPending) {
