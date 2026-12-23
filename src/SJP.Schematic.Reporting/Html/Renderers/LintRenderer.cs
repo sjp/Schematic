@@ -31,13 +31,17 @@ internal sealed class LintRenderer : IDataRenderer
             viewMessages,
             sequenceMessages,
             synonymMessages,
-            routineMessages
+            routineMessages,
+            schemaMessages,
+            userDefinedTypeMessages
         ) = await (
             Linter.AnalyseTables(data.Tables, cancellationToken),
             Linter.AnalyseViews(data.Views, cancellationToken),
             Linter.AnalyseSequences(data.Sequences, cancellationToken),
             Linter.AnalyseSynonyms(data.Synonyms, cancellationToken),
-            Linter.AnalyseRoutines(data.Routines, cancellationToken)
+            Linter.AnalyseRoutines(data.Routines, cancellationToken),
+            Linter.AnalyseSchemas(data.Schemas, cancellationToken),
+            Linter.AnalyseUserDefinedTypes(data.UserDefinedTypes, cancellationToken)
         ).WhenAll();
 
         // Which analysis produced a message is what identifies the kind of object it belongs to,
@@ -47,6 +51,8 @@ internal sealed class LintRenderer : IDataRenderer
             .Concat(ToViewModels(sequenceMessages, LintObjectType.Sequence))
             .Concat(ToViewModels(synonymMessages, LintObjectType.Synonym))
             .Concat(ToViewModels(routineMessages, LintObjectType.Routine))
+            .Concat(ToViewModels(schemaMessages, LintObjectType.Schema))
+            .Concat(ToViewModels(userDefinedTypeMessages, LintObjectType.UserDefinedType))
             // Order by rule id, then by the message itself, so lint.json (and the bundle) is
             // reproducible across runs; analysis order is otherwise unspecified.
             .OrderBy(static m => m.RuleId, StringComparer.Ordinal)
@@ -71,7 +77,13 @@ internal sealed class LintRenderer : IDataRenderer
         context.Bundle.AddSummary("lint", outputFile);
 
         await WriteSarifAsync(
-            tableMessages.Concat(viewMessages).Concat(sequenceMessages).Concat(synonymMessages).Concat(routineMessages),
+            tableMessages
+                .Concat(viewMessages)
+                .Concat(sequenceMessages)
+                .Concat(synonymMessages)
+                .Concat(routineMessages)
+                .Concat(schemaMessages)
+                .Concat(userDefinedTypeMessages),
             context,
             cancellationToken);
     }

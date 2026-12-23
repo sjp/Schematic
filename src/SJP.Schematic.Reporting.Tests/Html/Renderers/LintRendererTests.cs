@@ -141,6 +141,56 @@ internal static class LintRendererTests
     }
 
     [Test]
+    public static async Task RenderAsync_GivenSchemaMessage_LinksMessageToSchemaPage()
+    {
+        using var tempDir = new TemporaryDirectory();
+        var schemaName = Identifier.CreateQualifiedIdentifier("backup");
+        var schemaMessages = new IRuleMessage[]
+        {
+            new RuleMessage("SCHEMATIC0001", "Example rule title", RuleLevel.Warning, "a message", schemaName),
+        };
+        var mockLinter = CreateMockLinter([], schemaMessages: schemaMessages);
+
+        var renderer = new LintRenderer(mockLinter.Object);
+        var data = ReportDataFactory.Create();
+        var context = new RenderContext(new JsonDataWriter(), new BundleBuilder(), new DirectoryInfo(tempDir.DirectoryPath));
+        await renderer.RenderAsync(data, context);
+
+        var content = await File.ReadAllTextAsync(Path.Combine(tempDir.DirectoryPath, "data", "lint.json"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(content, Does.Contain("\"objectType\":\"Schema\""));
+            Assert.That(content, Does.Contain("\"objectUrl\":\"#/schemas/backup-"));
+        }
+    }
+
+    [Test]
+    public static async Task RenderAsync_GivenUserDefinedTypeMessage_LinksMessageToUserDefinedTypePage()
+    {
+        using var tempDir = new TemporaryDirectory();
+        var typeName = Identifier.CreateQualifiedIdentifier("public", "status_old");
+        var userDefinedTypeMessages = new IRuleMessage[]
+        {
+            new RuleMessage("SCHEMATIC0001", "Example rule title", RuleLevel.Warning, "a message", typeName),
+        };
+        var mockLinter = CreateMockLinter([], userDefinedTypeMessages: userDefinedTypeMessages);
+
+        var renderer = new LintRenderer(mockLinter.Object);
+        var data = ReportDataFactory.Create();
+        var context = new RenderContext(new JsonDataWriter(), new BundleBuilder(), new DirectoryInfo(tempDir.DirectoryPath));
+        await renderer.RenderAsync(data, context);
+
+        var content = await File.ReadAllTextAsync(Path.Combine(tempDir.DirectoryPath, "data", "lint.json"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(content, Does.Contain("\"objectType\":\"UserDefinedType\""));
+            Assert.That(content, Does.Contain("\"objectUrl\":\"#/user-defined-types/status-old-"));
+        }
+    }
+
+    [Test]
     public static async Task RenderAsync_GivenMessageWithoutObjectName_OmitsObjectFields()
     {
         using var tempDir = new TemporaryDirectory();
@@ -241,7 +291,10 @@ internal static class LintRendererTests
         }
     }
 
-    private static Mock<IRelationalDatabaseLinter> CreateMockLinter(IReadOnlyCollection<IRuleMessage> tableMessages)
+    private static Mock<IRelationalDatabaseLinter> CreateMockLinter(
+        IReadOnlyCollection<IRuleMessage> tableMessages,
+        IReadOnlyCollection<IRuleMessage> schemaMessages = null,
+        IReadOnlyCollection<IRuleMessage> userDefinedTypeMessages = null)
     {
         var mockLinter = new Mock<IRelationalDatabaseLinter>();
         mockLinter
@@ -259,6 +312,12 @@ internal static class LintRendererTests
         mockLinter
             .Setup(static l => l.AnalyseRoutines(It.IsAny<IReadOnlyCollection<IDatabaseRoutine>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<IRuleMessage>());
+        mockLinter
+            .Setup(static l => l.AnalyseSchemas(It.IsAny<IReadOnlyCollection<IDatabaseSchema>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(schemaMessages ?? []);
+        mockLinter
+            .Setup(static l => l.AnalyseUserDefinedTypes(It.IsAny<IReadOnlyCollection<DatabaseUserDefinedType>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(userDefinedTypeMessages ?? []);
 
         return mockLinter;
     }

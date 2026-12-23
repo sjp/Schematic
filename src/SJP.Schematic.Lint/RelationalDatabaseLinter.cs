@@ -31,6 +31,8 @@ public class RelationalDatabaseLinter : IRelationalDatabaseLinter
         SequenceRules = materialisedRules.OfType<ISequenceRule>().ToList();
         SynonymRules = materialisedRules.OfType<ISynonymRule>().ToList();
         RoutineRules = materialisedRules.OfType<IRoutineRule>().ToList();
+        SchemaRules = materialisedRules.OfType<ISchemaRule>().ToList();
+        UserDefinedTypeRules = materialisedRules.OfType<IUserDefinedTypeRule>().ToList();
     }
 
     /// <summary>
@@ -44,6 +46,8 @@ public class RelationalDatabaseLinter : IRelationalDatabaseLinter
     private IReadOnlyCollection<ISequenceRule> SequenceRules { get; }
     private IReadOnlyCollection<ISynonymRule> SynonymRules { get; }
     private IReadOnlyCollection<IRoutineRule> RoutineRules { get; }
+    private IReadOnlyCollection<ISchemaRule> SchemaRules { get; }
+    private IReadOnlyCollection<IUserDefinedTypeRule> UserDefinedTypeRules { get; }
 
     /// <summary>
     /// Analyses a relational database.
@@ -66,13 +70,24 @@ public class RelationalDatabaseLinter : IRelationalDatabaseLinter
             views,
             sequences,
             synonyms,
-            routines
+            routines,
+            schemas,
+            userDefinedTypes
         ) = await (
             database.GetAllTables(cancellationToken),
             database.GetAllViews(cancellationToken),
             database.GetAllSequences(cancellationToken),
             database.GetAllSynonyms(cancellationToken),
-            database.GetAllRoutines(cancellationToken)
+            database.GetAllRoutines(cancellationToken),
+            // Schemas and user-defined types were linted later than the other kinds, and few rules
+            // look at them, so they are only loaded when a rule will: a linter with none of those
+            // rules costs the database nothing more than it did before they existed.
+            SchemaRules.Count > 0
+                ? database.GetAllSchemas(cancellationToken)
+                : Task.FromResult<IReadOnlyCollection<IDatabaseSchema>>([]),
+            UserDefinedTypeRules.Count > 0
+                ? database.GetAllUserDefinedTypes(cancellationToken)
+                : Task.FromResult<IReadOnlyCollection<DatabaseUserDefinedType>>([])
         ).WhenAll();
 
         var (
@@ -80,13 +95,17 @@ public class RelationalDatabaseLinter : IRelationalDatabaseLinter
             viewMessagesByRule,
             sequenceMessagesByRule,
             synonymMessagesByRule,
-            routineMessagesByRule
+            routineMessagesByRule,
+            schemaMessagesByRule,
+            userDefinedTypeMessagesByRule
         ) = await (
             TableRules.Select(tr => tr.AnalyseTables(tables, cancellationToken)).ToArray().WhenAll(),
             ViewRules.Select(vr => vr.AnalyseViews(views, cancellationToken)).ToArray().WhenAll(),
             SequenceRules.Select(sr => sr.AnalyseSequences(sequences, cancellationToken)).ToArray().WhenAll(),
             SynonymRules.Select(sr => sr.AnalyseSynonyms(synonyms, cancellationToken)).ToArray().WhenAll(),
-            RoutineRules.Select(rr => rr.AnalyseRoutines(routines, cancellationToken)).ToArray().WhenAll()
+            RoutineRules.Select(rr => rr.AnalyseRoutines(routines, cancellationToken)).ToArray().WhenAll(),
+            SchemaRules.Select(sr => sr.AnalyseSchemas(schemas, cancellationToken)).ToArray().WhenAll(),
+            UserDefinedTypeRules.Select(ur => ur.AnalyseUserDefinedTypes(userDefinedTypes, cancellationToken)).ToArray().WhenAll()
         ).WhenAll();
 
         // all evaluated, now to flatten + aggregate
@@ -95,6 +114,8 @@ public class RelationalDatabaseLinter : IRelationalDatabaseLinter
             .Concat(sequenceMessagesByRule.SelectMany(_ => _))
             .Concat(synonymMessagesByRule.SelectMany(_ => _))
             .Concat(routineMessagesByRule.SelectMany(_ => _))
+            .Concat(schemaMessagesByRule.SelectMany(_ => _))
+            .Concat(userDefinedTypeMessagesByRule.SelectMany(_ => _))
             .ToList();
     }
 
@@ -220,6 +241,58 @@ public class RelationalDatabaseLinter : IRelationalDatabaseLinter
     {
         var messages = await RoutineRules
             .Select(rr => rr.AnalyseRoutines(routines, cancellationToken))
+            .ToArray()
+            .WhenAll();
+
+        return messages
+            .SelectMany(_ => _)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Analyses database schemas.
+    /// </summary>
+    /// <param name="schemas">A set of database schemas.</param>
+    /// <param name="cancellationToken">A cancellation token used to interrupt analysis.</param>
+    /// <returns>A set of linting messages used for reporting. An empty set indicates no issues discovered.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="schemas"/> is <see langword="null" />.</exception>
+    public Task<IReadOnlyCollection<IRuleMessage>> AnalyseSchemas(IReadOnlyCollection<IDatabaseSchema> schemas, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(schemas);
+
+        return AnalyseSchemasCore(schemas, cancellationToken);
+    }
+
+    private async Task<IReadOnlyCollection<IRuleMessage>> AnalyseSchemasCore(IReadOnlyCollection<IDatabaseSchema> schemas, CancellationToken cancellationToken)
+    {
+        var messages = await SchemaRules
+            .Select(sr => sr.AnalyseSchemas(schemas, cancellationToken))
+            .ToArray()
+            .WhenAll();
+
+        return messages
+            .SelectMany(_ => _)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Analyses user-defined types.
+    /// </summary>
+    /// <param name="userDefinedTypes">A set of user-defined types.</param>
+    /// <param name="cancellationToken">A cancellation token used to interrupt analysis.</param>
+    /// <returns>A set of linting messages used for reporting. An empty set indicates no issues discovered.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="userDefinedTypes"/> is <see langword="null" />.</exception>
+    public Task<IReadOnlyCollection<IRuleMessage>> AnalyseUserDefinedTypes(IReadOnlyCollection<DatabaseUserDefinedType> userDefinedTypes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(userDefinedTypes);
+
+        return AnalyseUserDefinedTypesCore(userDefinedTypes, cancellationToken);
+    }
+
+    private async Task<IReadOnlyCollection<IRuleMessage>> AnalyseUserDefinedTypesCore(IReadOnlyCollection<DatabaseUserDefinedType> userDefinedTypes, CancellationToken cancellationToken)
+    {
+        var messages = await UserDefinedTypeRules
+            .Select(ur => ur.AnalyseUserDefinedTypes(userDefinedTypes, cancellationToken))
             .ToArray()
             .WhenAll();
 

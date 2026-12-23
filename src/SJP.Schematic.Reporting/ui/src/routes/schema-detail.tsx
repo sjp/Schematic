@@ -1,6 +1,7 @@
 import { Link, getRouteApi } from "@tanstack/react-router";
 import { Eye, ListOrdered, Replace, Shapes, SquareFunction, Table2 } from "lucide-react";
 
+import { LintFindings } from "@/components/LintFindings";
 import {
   Table,
   TableBody,
@@ -106,6 +107,8 @@ export function SchemaDetailPage() {
           </span>
         )}
       </div>
+
+      <LintFindings objectUrl={`#/schemas/${schemaKey}`} />
 
       {groups.length === 0 ? (
         <p className="text-muted-foreground">This schema holds no objects the report covers.</p>

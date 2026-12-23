@@ -2,8 +2,9 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { SchemaDetailPage } from "@/routes/schema-detail";
+import { lintMessage, lintSummary } from "@/test/lint";
 import { failToLoad, renderRoute } from "@/test/utils";
-import type { SchemaDetail } from "@/types/report";
+import type { LintSummary, SchemaDetail } from "@/types/report";
 
 /** A one-object list, for filling a group whose contents the test does not care about. */
 const object = (name: string) => [{ name, url: `#/${name}` }];
@@ -29,13 +30,14 @@ const EMPTY_SCHEMA: SchemaDetail = {
   objectCount: 0,
 };
 
-function renderSchema(schema?: SchemaDetail) {
+function renderSchema(schema?: SchemaDetail, lint?: LintSummary) {
   return renderRoute({
     path: "/schemas/$schemaKey",
     url: "/schemas/public-1a2b",
     component: SchemaDetailPage,
     data: {
       details: schema === undefined ? {} : { schema: { "public-1a2b": schema } },
+      summaries: lint === undefined ? {} : { lint },
     },
   });
 }
@@ -51,6 +53,21 @@ describe("SchemaDetailPage", () => {
 
     await renderSchema();
     expect(await screen.findByText("Failed to load schema: boom")).toBeInTheDocument();
+  });
+
+  it("shows the lint findings raised against this schema", async () => {
+    await renderSchema(
+      EMPTY_SCHEMA,
+      lintSummary([
+        lintMessage({
+          message: "This schema looks like a backup.",
+          objectUrl: "#/schemas/public-1a2b",
+        }),
+        lintMessage({ message: "Something else is wrong.", objectUrl: "#/tables/actor-1a2b" }),
+      ]),
+    );
+    expect(screen.getByText("This schema looks like a backup.")).toBeInTheDocument();
+    expect(screen.queryByText("Something else is wrong.")).not.toBeInTheDocument();
   });
 
   it("heads the page with the schema's name, owner and default marker", async () => {

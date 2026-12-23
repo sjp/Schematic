@@ -2,8 +2,9 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { UserDefinedTypeDetailPage } from "@/routes/user-defined-type-detail";
+import { lintMessage, lintSummary } from "@/test/lint";
 import { failToLoad, renderRoute } from "@/test/utils";
-import type { UserDefinedTypeDetail } from "@/types/report";
+import type { LintSummary, UserDefinedTypeDetail } from "@/types/report";
 
 const TYPE: UserDefinedTypeDetail = {
   name: "postcode",
@@ -21,12 +22,15 @@ const TYPE: UserDefinedTypeDetail = {
   checksCount: 0,
 };
 
-function renderType(type?: UserDefinedTypeDetail) {
+function renderType(type?: UserDefinedTypeDetail, lint?: LintSummary) {
   return renderRoute({
     path: "/user-defined-types/$typeKey",
     url: "/user-defined-types/postcode-1a2b",
     component: UserDefinedTypeDetailPage,
-    data: { details: type === undefined ? {} : { userDefinedType: { "postcode-1a2b": type } } },
+    data: {
+      details: type === undefined ? {} : { userDefinedType: { "postcode-1a2b": type } },
+      summaries: lint === undefined ? {} : { lint },
+    },
   });
 }
 
@@ -41,6 +45,21 @@ describe("UserDefinedTypeDetailPage", () => {
 
     await renderType();
     expect(await screen.findByText("Failed to load type: boom")).toBeInTheDocument();
+  });
+
+  it("shows the lint findings raised against this type", async () => {
+    await renderType(
+      TYPE,
+      lintSummary([
+        lintMessage({
+          message: "This type looks like a backup.",
+          objectUrl: "#/user-defined-types/postcode-1a2b",
+        }),
+        lintMessage({ message: "Something else is wrong.", objectUrl: "#/tables/actor-1a2b" }),
+      ]),
+    );
+    expect(screen.getByText("This type looks like a backup.")).toBeInTheDocument();
+    expect(screen.queryByText("Something else is wrong.")).not.toBeInTheDocument();
   });
 
   it("heads the page with the type's name and kind, under a link back to the list", async () => {

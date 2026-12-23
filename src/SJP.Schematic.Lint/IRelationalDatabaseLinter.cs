@@ -35,6 +35,14 @@ public interface IRelationalDatabaseLinter
     Task<IReadOnlyCollection<IRuleMessage>> AnalyseSequences(IReadOnlyCollection<IDatabaseSequence> sequences, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Analyses database schemas.
+    /// </summary>
+    /// <param name="schemas">A set of database schemas.</param>
+    /// <param name="cancellationToken">A cancellation token used to interrupt analysis.</param>
+    /// <returns>A set of linting messages used for reporting. An empty set indicates no issues discovered.</returns>
+    Task<IReadOnlyCollection<IRuleMessage>> AnalyseSchemas(IReadOnlyCollection<IDatabaseSchema> schemas, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Analyses database synonyms.
     /// </summary>
     /// <param name="synonyms">A set of database synonyms.</param>
@@ -49,6 +57,14 @@ public interface IRelationalDatabaseLinter
     /// <param name="cancellationToken">A cancellation token used to interrupt analysis.</param>
     /// <returns>A set of linting messages used for reporting. An empty set indicates no issues discovered.</returns>
     Task<IReadOnlyCollection<IRuleMessage>> AnalyseTables(IReadOnlyCollection<IRelationalDatabaseTable> tables, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Analyses user-defined types.
+    /// </summary>
+    /// <param name="userDefinedTypes">A set of user-defined types.</param>
+    /// <param name="cancellationToken">A cancellation token used to interrupt analysis.</param>
+    /// <returns>A set of linting messages used for reporting. An empty set indicates no issues discovered.</returns>
+    Task<IReadOnlyCollection<IRuleMessage>> AnalyseUserDefinedTypes(IReadOnlyCollection<DatabaseUserDefinedType> userDefinedTypes, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Analyses database views.

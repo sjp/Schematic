@@ -93,11 +93,13 @@ public class DefaultRuleProvider : IRuleProvider
         IEnumerable<IRule> rules =
         [
             new AutoIncrementColumnNotInKeyRule(level),
+            new BackupOrTemporaryNameRule(level),
             new CandidateKeyMissingRule(level),
             new CascadeDeleteRule(level),
             new ColumnTypeMismatchAcrossTablesRule(level),
             new ColumnWithNullDefaultValueRule(level),
             new ColumnWithNumericSuffixRule(level),
+            new DateStampedNameRule(level),
             new DisabledObjectsRule(level),
             new EmptyRoutineDefinitionRule(level),
             new ForeignKeyColumnCollationMismatchRule(level),
@@ -121,6 +123,7 @@ public class DefaultRuleProvider : IRuleProvider
             new NoSurrogatePrimaryKeyRule(level),
             new NoValueForNullableColumnRule(connection, level, TableStatistics),
             new NullableBooleanColumnRule(level),
+            new NumberedCopyNameRule(level),
             new OnlyOneColumnPresentRule(level),
             new OrphanedTableRule(level),
             new PrimaryKeyColumnNotFirstColumnRule(level),

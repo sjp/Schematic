@@ -627,7 +627,14 @@ export interface OrphansSummary {
 export type LintLevel = "Information" | "Warning" | "Error";
 
 /** The kind of database object a lint message is attributed to. */
-export type LintObjectType = "Table" | "View" | "Sequence" | "Synonym" | "Routine";
+export type LintObjectType =
+  | "Table"
+  | "View"
+  | "Sequence"
+  | "Synonym"
+  | "Routine"
+  | "Schema"
+  | "UserDefinedType";
 
 /** A rule that raised at least one message, in `data/lint.json`. */
 export interface LintRule {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace SJP.Schematic.Lint.Naming;
@@ -25,7 +25,31 @@ internal static class NameTokenizer
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        var words = new List<string>();
+        var sink = new WordSink(name);
+        Walk(name, ref sink);
+        return sink.Words;
+    }
+
+    /// <summary>
+    /// Splits a name into its lower-cased words, keeping where each word was found in the name.
+    /// </summary>
+    /// <param name="name">A database object name.</param>
+    /// <returns>The words the name is composed of, in the order they appear. Empty when the name holds nothing but separators.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null" />.</exception>
+    public static IReadOnlyList<NameWord> TokenizeWithPositions(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        var sink = new PositionedWordSink(name);
+        Walk(name, ref sink);
+        return sink.Words;
+    }
+
+    // The sink is a generic struct so that both entry points share one walk over the characters
+    // without paying for a delegate per word.
+    private static void Walk<TSink>(string name, ref TSink sink)
+        where TSink : struct, IWordSink
+    {
         var span = name.AsSpan();
 
         // Where the word being read began, or -1 while between words.
@@ -37,7 +61,7 @@ internal static class NameTokenizer
             {
                 if (start >= 0)
                 {
-                    words.Add(CreateWord(name, start, i - start));
+                    sink.Add(start, i - start);
                     start = -1;
                 }
 
@@ -52,15 +76,32 @@ internal static class NameTokenizer
 
             if (IsWordBoundary(span, i))
             {
-                words.Add(CreateWord(name, start, i - start));
+                sink.Add(start, i - start);
                 start = i;
             }
         }
 
         if (start >= 0)
-            words.Add(CreateWord(name, start, span.Length - start));
+            sink.Add(start, span.Length - start);
+    }
 
-        return words;
+    private interface IWordSink
+    {
+        void Add(int start, int length);
+    }
+
+    private struct WordSink(string name) : IWordSink
+    {
+        public List<string> Words { get; } = [];
+
+        public readonly void Add(int start, int length) => Words.Add(CreateWord(name, start, length));
+    }
+
+    private struct PositionedWordSink(string name) : IWordSink
+    {
+        public List<NameWord> Words { get; } = [];
+
+        public readonly void Add(int start, int length) => Words.Add(new NameWord(CreateWord(name, start, length), start, length));
     }
 
     private static bool IsSeparator(char character)
@@ -107,3 +148,11 @@ internal static class NameTokenizer
         );
     }
 }
+
+/// <summary>
+/// A word read from a name, along with where in the name it was found.
+/// </summary>
+/// <param name="Text">The lower-cased word.</param>
+/// <param name="Start">The index in the name of the word's first character.</param>
+/// <param name="Length">The number of characters the word occupies in the name.</param>
+internal readonly record struct NameWord(string Text, int Start, int Length);

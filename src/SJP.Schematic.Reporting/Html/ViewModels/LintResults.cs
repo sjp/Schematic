@@ -152,6 +152,8 @@ public sealed class LintResults
                 LintObjectType.Sequence => UrlRouter.GetSequenceUrl(objectName),
                 LintObjectType.Synonym => UrlRouter.GetSynonymUrl(objectName),
                 LintObjectType.Routine => UrlRouter.GetRoutineUrl(objectName),
+                LintObjectType.Schema => UrlRouter.GetSchemaUrl(objectName),
+                LintObjectType.UserDefinedType => UrlRouter.GetUserDefinedTypeUrl(objectName),
                 _ => throw new ArgumentOutOfRangeException(nameof(objectType), objectType, "Unknown lint object type."),
             };
         }
@@ -169,4 +171,6 @@ public enum LintObjectType
     Sequence,
     Synonym,
     Routine,
+    Schema,
+    UserDefinedType,
 }

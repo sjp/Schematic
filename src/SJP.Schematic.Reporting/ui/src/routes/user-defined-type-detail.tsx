@@ -4,6 +4,7 @@ import { Check, Minus } from "lucide-react";
 import { useMemo } from "react";
 
 import { DataTable } from "@/components/DataTable";
+import { LintFindings } from "@/components/LintFindings";
 import { TypeLink } from "@/components/TypeLink";
 import {
   Table,
@@ -113,6 +114,8 @@ export function UserDefinedTypeDetailPage() {
           </span>
         )}
       </div>
+
+      <LintFindings objectUrl={`#/user-defined-types/${typeKey}`} />
 
       <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3">
         <Property label="Kind" value={data.kind || "—"} />

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Moq;
 using NUnit.Framework;
 using SJP.Schematic.Core;
 
@@ -126,6 +127,104 @@ internal static class RelationalDatabaseLinterTests
     }
 
     [Test]
+    public static void AnalyseSchemas_GivenNullSchemas_ThrowsArgumentNullException()
+    {
+        Assert.That(
+            () => Linter.AnalyseSchemas(null),
+            Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("schemas")
+        );
+    }
+
+    [Test]
+    public static async Task AnalyseSchemas_GivenEmptySchemas_ReturnsEmptyMessages()
+    {
+        var messages = await Linter.AnalyseSchemas([]);
+
+        Assert.That(messages, Is.Empty);
+    }
+
+    [Test]
+    public static async Task AnalyseSchemas_GivenSchemaRule_ReturnsItsMessages()
+    {
+        var linter = new RelationalDatabaseLinter([new FakeSchemaAndTypeRule()]);
+
+        var messages = await linter.AnalyseSchemas([]);
+
+        Assert.That(messages, Has.Exactly(1).Items);
+    }
+
+    [Test]
+    public static void AnalyseUserDefinedTypes_GivenNullUserDefinedTypes_ThrowsArgumentNullException()
+    {
+        Assert.That(
+            () => Linter.AnalyseUserDefinedTypes(null),
+            Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("userDefinedTypes")
+        );
+    }
+
+    [Test]
+    public static async Task AnalyseUserDefinedTypes_GivenEmptyUserDefinedTypes_ReturnsEmptyMessages()
+    {
+        var messages = await Linter.AnalyseUserDefinedTypes([]);
+
+        Assert.That(messages, Is.Empty);
+    }
+
+    [Test]
+    public static async Task AnalyseUserDefinedTypes_GivenUserDefinedTypeRule_ReturnsItsMessages()
+    {
+        var linter = new RelationalDatabaseLinter([new FakeSchemaAndTypeRule()]);
+
+        var messages = await linter.AnalyseUserDefinedTypes([]);
+
+        Assert.That(messages, Has.Exactly(1).Items);
+    }
+
+    [Test]
+    public static async Task AnalyseDatabase_GivenNoSchemaOrTypeRules_DoesNotLoadSchemasOrTypes()
+    {
+        var database = CreateMockDatabase();
+        var linter = new RelationalDatabaseLinter([new FakeTableRule()]);
+
+        await linter.AnalyseDatabase(database.Object);
+
+        using (Assert.EnterMultipleScope())
+        {
+            database.Verify(static d => d.GetAllSchemas(It.IsAny<CancellationToken>()), Times.Never);
+            database.Verify(static d => d.GetAllUserDefinedTypes(It.IsAny<CancellationToken>()), Times.Never);
+        }
+    }
+
+    [Test]
+    public static async Task AnalyseDatabase_GivenSchemaAndTypeRule_LoadsSchemasAndTypesAndReturnsTheirMessages()
+    {
+        var database = CreateMockDatabase();
+        var linter = new RelationalDatabaseLinter([new FakeSchemaAndTypeRule()]);
+
+        var messages = await linter.AnalyseDatabase(database.Object);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(messages, Has.Exactly(2).Items);
+            database.Verify(static d => d.GetAllSchemas(It.IsAny<CancellationToken>()), Times.Once);
+            database.Verify(static d => d.GetAllUserDefinedTypes(It.IsAny<CancellationToken>()), Times.Once);
+        }
+    }
+
+    private static Mock<IRelationalDatabase> CreateMockDatabase()
+    {
+        var database = new Mock<IRelationalDatabase>();
+        database.Setup(static d => d.GetAllTables(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        database.Setup(static d => d.GetAllViews(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        database.Setup(static d => d.GetAllSequences(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        database.Setup(static d => d.GetAllSynonyms(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        database.Setup(static d => d.GetAllRoutines(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        database.Setup(static d => d.GetAllSchemas(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        database.Setup(static d => d.GetAllUserDefinedTypes(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        return database;
+    }
+
+    [Test]
     public static async Task Ctor_GivenRulesModifiedAfterConstruction_UsesRulesGivenAtConstruction()
     {
         var rules = new List<IRule>();
@@ -167,6 +266,21 @@ internal static class RelationalDatabaseLinterTests
         public Task<IReadOnlyCollection<IRuleMessage>> AnalyseTables(IReadOnlyCollection<IRelationalDatabaseTable> tables, CancellationToken cancellationToken = default)
         {
             IReadOnlyCollection<IRuleMessage> messages = [new RuleMessage(Id, Title, Level, "a test message")];
+            return Task.FromResult(messages);
+        }
+    }
+
+    private sealed class FakeSchemaAndTypeRule() : Rule("TEST_SCHEMA_RULE", "test schema rule", RuleLevel.Warning), ISchemaRule, IUserDefinedTypeRule
+    {
+        public Task<IReadOnlyCollection<IRuleMessage>> AnalyseSchemas(IReadOnlyCollection<IDatabaseSchema> schemas, CancellationToken cancellationToken = default)
+        {
+            IReadOnlyCollection<IRuleMessage> messages = [new RuleMessage(Id, Title, Level, "a schema message")];
+            return Task.FromResult(messages);
+        }
+
+        public Task<IReadOnlyCollection<IRuleMessage>> AnalyseUserDefinedTypes(IReadOnlyCollection<DatabaseUserDefinedType> userDefinedTypes, CancellationToken cancellationToken = default)
+        {
+            IReadOnlyCollection<IRuleMessage> messages = [new RuleMessage(Id, Title, Level, "a type message")];
             return Task.FromResult(messages);
         }
     }
